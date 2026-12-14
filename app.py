@@ -1,3 +1,4 @@
+import hmac
 import io
 import os
 import uuid
@@ -6,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 from flask import Flask, redirect, render_template_string, request, send_file, url_for
 
-from config import missing_required_keys
+from config import APP_PASSWORD, missing_required_keys
 from modules.article_parser import (
     extract_company_from_article,
     generate_email_draft,
@@ -200,6 +201,12 @@ PAGE_TEMPLATE = """
         Target lead count
         <input name="target_lead_count" type="number" min="1" max="25" value="{{ target_lead_count }}">
       </label>
+      {% if password_required %}
+      <label>
+        Access password
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      {% endif %}
       <button type="submit">Generate lead list</button>
     </form>
     <p class="busy">Generating leads. The app may scan extra articles to hit your target.</p>
@@ -347,6 +354,7 @@ def render_page(error=None, rows=None, csv_text="", selected_recency="Past 24 ho
         selected_recency=selected_recency,
         target_lead_count=target_lead_count,
         recency_labels=list(RECENCY_MAP.keys()),
+        password_required=bool(APP_PASSWORD),
     )
 
 
@@ -382,6 +390,13 @@ def generate():
     missing_keys = missing_required_keys()
     recency_label = request.form.get("recency", "Past 24 hours")
     target_lead_count = clamp_target_lead_count(request.form.get("target_lead_count"))
+
+    if APP_PASSWORD and not hmac.compare_digest(request.form.get("password", ""), APP_PASSWORD):
+        return render_page(
+            error="Wrong access password. Ask Luke for access.",
+            selected_recency=recency_label,
+            target_lead_count=target_lead_count,
+        ), 401
 
     if missing_keys:
         return render_page(

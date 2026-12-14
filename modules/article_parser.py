@@ -1,8 +1,24 @@
-import openai
 from newspaper import Article, Config
-from config import OPENAI_API_KEY
+from openai import OpenAI
+from config import OPENAI_API_KEY, OPENAI_MODEL
 
-openai.api_key = OPENAI_API_KEY
+_client = None
+
+
+def client():
+    global _client
+    if _client is None:
+        _client = OpenAI(api_key=OPENAI_API_KEY, timeout=20)
+    return _client
+
+
+def ask(prompt, max_tokens):
+    response = client().chat.completions.create(
+        model=OPENAI_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        max_completion_tokens=max_tokens,
+    )
+    return (response.choices[0].message.content or "").strip()
 
 
 def article_config():
@@ -51,13 +67,8 @@ def ask_gpt_for_company(content):
         f"{content[:3000]}"
     )
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=50,
-            request_timeout=20,
-        )
-        return response.choices[0].message.content.strip()
+        text = ask(prompt, 50)
+        return text
     except Exception as e:
         print(f"OpenAI company extraction error: {e}")
         return None
@@ -69,13 +80,8 @@ def summarize_breach(content):
         f"{content[:5000]}"
     )
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=80,
-            request_timeout=20,
-        )
-        return response.choices[0].message.content.strip()
+        text = ask(prompt, 80)
+        return text
     except Exception as e:
         print(f"OpenAI summary error: {e}")
         return "Summary not available"
@@ -88,13 +94,8 @@ def score_breach_severity(summary):
         f"{summary}"
     )
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=10,
-            request_timeout=20,
-        )
-        digits = ''.join(filter(str.isdigit, response.choices[0].message.content))
+        text = ask(prompt, 10)
+        digits = ''.join(filter(str.isdigit, text))
         score = int(digits) if digits else 50
         return max(1, min(score, 100))
     except Exception as e:
@@ -111,13 +112,8 @@ def generate_email_draft(name, title, company, breach_summary, source, date):
         "End with the sender offering value, not a sales pitch. No more than 4 sentences."
     )
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=200,
-            request_timeout=20,
-        )
-        return response.choices[0].message.content.strip()
+        text = ask(prompt, 200)
+        return text
     except Exception as e:
         print(f"OpenAI email draft error: {e}")
         return "Email draft unavailable."

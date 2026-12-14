@@ -2,6 +2,6 @@ Flask
 gunicorn
 pandas
 requests
-openai==0.28.1
+openai>=1.40
 newspaper3k
 lxml_html_clean
